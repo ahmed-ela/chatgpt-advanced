@@ -1056,6 +1056,42 @@ describe("Persistent message queue UI", () => {
     expect(tab.requests.filter(request => request.action === "enqueue").map(request => request.id)).toEqual([id]);
   });
 
+  test.each(["Enter", "click"] as const)("live ChatGPT %s queues while thinking and sends once past a suggested prompt", async activation => {
+    const tab = await createTab({ idle: true });
+    const main = tab.doc.querySelector("main")!;
+    main.innerHTML = `<div data-talvt-turn-state="in_progress">
+      <div data-turn-transcript="live">
+        <div data-chatgpt-search-unit-key="one:user" data-chatgpt-search-message-ids="11111111-1111-4111-8111-111111111111">Initial request</div>
+      </div>
+    </div>`;
+    const native = simulateNativeChat(tab);
+    draft(tab, "Only send me once");
+    if (activation === "Enter") expect(enter(tab)).toBe(false);
+    else tab.action.click();
+    await waitFor(() => !tab.queue.saving);
+    expect((await persisted()).items.map(item => item.text)).toEqual(["Only send me once"]);
+    expect(native.sent).toEqual([]);
+    tab.composer.focus();
+    tab.composer.innerHTML = '<p data-empty-paragraph="true"><span class="ProseMirror-widget" data-cumberbatch inert aria-hidden="true" contenteditable="false"><span>Suggested follow-up</span></span><img class="ProseMirror-separator" alt=""><br class="ProseMirror-trailingBreak"></p>';
+    const turn = main.firstElementChild!;
+    turn.querySelector("[data-turn-transcript]")!.insertAdjacentHTML("beforeend", `<div data-turn-response="answer">
+      <div data-chatgpt-assistant-response data-final-response><div data-chatgpt-selection-message-id="answer-1">
+        <div data-markdown-text-style="assistant-message">Answer</div>
+      </div></div>
+    </div>`);
+    turn.insertAdjacentHTML("beforeend", '<button aria-label="Copy"></button><button aria-label="Feedback"></button>');
+    await poll(tab);
+    expect(native.sent).toEqual([]);
+    now += 4000;
+    turn.setAttribute("data-talvt-turn-state", "complete");
+    await poll(tab);
+    await poll(tab);
+    expect(native.sent).toEqual(["Only send me once"]);
+    expect(tab.requests.filter(request => request.action === "attempt")).toHaveLength(1);
+    expect((await persisted()).items[0]?.status).toBe("waiting");
+    expect((await persisted()).drafts ?? []).toHaveLength(0);
+  });
+
   test.each(["Enter", "click"] as const)("queues %s during ChatGPT initial response after typing replaces Stop with Send", async activation => {
     const tab = await createTab();
     tab.action.setAttribute("aria-label", "Stop");

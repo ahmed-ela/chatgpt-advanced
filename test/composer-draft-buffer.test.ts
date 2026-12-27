@@ -75,6 +75,19 @@ test("empty ProseMirror placeholder keeps a zero-length draft and caret", () => 
   expect(dom.getSelection()!.focusOffset).toBe(0);
 });
 
+test("only a sourceless separator next to the inert suggestion is safe to ignore", () => {
+  native().setAttribute("data-composer-markdown", "");
+  native().innerHTML = '<p data-empty-paragraph="true"><span class="ProseMirror-widget" data-cumberbatch inert aria-hidden="true" contenteditable="false">Suggestion</span><img class="ProseMirror-separator" alt=""><br class="ProseMirror-trailingBreak"></p>';
+  expect(BufferClass.supported(native())).toBe(true);
+  expect(buffer().text).toBe("");
+  const image = native().querySelector("img")!;
+  image.setAttribute("src", "blob:attachment");
+  expect(BufferClass.supported(native())).toBe(false);
+  image.removeAttribute("src");
+  native().querySelector("[data-cumberbatch]")!.remove();
+  expect(BufferClass.supported(native())).toBe(false);
+});
+
 test("real newlines before ProseMirror trailing decoration keep exact caret offsets", () => {
   native().innerHTML = '<p>one<br>two<br><br class="ProseMirror-trailingBreak"></p>'; native().focus();
   const paragraph = native().firstChild!;

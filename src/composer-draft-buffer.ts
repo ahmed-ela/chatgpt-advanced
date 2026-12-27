@@ -1,4 +1,4 @@
-import { readComposer, type QueueComposer } from "./chatgpt-dom";
+import { CHATGPT_SUGGESTION, readComposer, type QueueComposer } from "./chatgpt-dom";
 
 interface DraftBufferOptions {
   onChange(text: string, revision: number): void;
@@ -38,7 +38,10 @@ function textPositions(root: Node): { text: string; offsets: Map<Node, number[]>
       if (block && text.length > start && !text.endsWith("\n")) text += "\n";
       boundaries[index] = text.length;
       points[text.length] ??= { node, offset: index };
-      if (element?.tagName === "BR") {
+      if (element?.matches(CHATGPT_SUGGESTION)) {
+        // Mirror readComposer: a suggestion occupies no editable characters.
+        offsets.set(element, [text.length]);
+      } else if (element?.tagName === "BR") {
         // ProseMirror's caret placeholder is editor decoration, not a user
         // newline. Keep its DOM positions at the surrounding text offset.
         offsets.set(element, [text.length]);
@@ -84,9 +87,14 @@ export class ComposerDraftBuffer {
     if (composer.getAttribute("contenteditable") !== "true" || composer.getAttribute("aria-disabled") === "true") return false;
     // Flattening formatting, mention chips or other editor entities would lose
     // data. Those drafts keep the existing protective hold instead.
-    return Array.from(composer.querySelectorAll("*")).every(element =>
-      /^(?:P|DIV|BR)$/.test(element.tagName) && element.getAttribute("contenteditable") !== "false" &&
-      !element.hasAttribute("style") && !element.hasAttribute("data-mention-id") && !element.hasAttribute("data-file-id"));
+    return Array.from(composer.querySelectorAll("*")).every(element => {
+      if (element.closest(CHATGPT_SUGGESTION)) return true;
+      // ProseMirror inserts a zero-width image between the widget and caret.
+      if (element.matches('img.ProseMirror-separator[alt=""]:not([src]):not([srcset])') &&
+          element.previousElementSibling?.matches(CHATGPT_SUGGESTION)) return true;
+      return /^(?:P|DIV|BR)$/.test(element.tagName) && element.getAttribute("contenteditable") !== "false" &&
+        !element.hasAttribute("style") && !element.hasAttribute("data-mention-id") && !element.hasAttribute("data-file-id");
+    });
   }
 
   readonly host = document.createElement("div");

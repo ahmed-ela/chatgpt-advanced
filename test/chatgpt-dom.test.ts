@@ -36,6 +36,22 @@ function appendCurrentTurn(userId: string, assistantId: string, state = "complet
   return turn;
 }
 
+function liveTranscript(): void {
+  document.querySelector("main")!.innerHTML = `<div data-talvt-turn-state="complete">
+    <div data-turn-transcript="live">
+      <div data-chatgpt-search-unit-key="one:user" data-chatgpt-selection-message-id="user-1">Question</div>
+      <div data-turn-activity-window><div><div data-turn-response="answer"><div>
+        <div data-chatgpt-assistant-response data-final-response>
+          <div data-response-body="assistant-1"><div data-chatgpt-selection-conversation-id="${id}" data-chatgpt-selection-message-id="assistant-1">
+            <div data-markdown-text-style="assistant-message">Answer</div>
+          </div></div>
+        </div>
+      </div></div></div></div>
+    </div>
+    <div class="actions"><button aria-label="Copy"></button><button aria-label="Feedback"></button></div>
+  </div>`;
+}
+
 beforeEach(() => {
   clearConversationAlias();
   dom = new Window({ url: `https://chatgpt.com/c/${id}` });
@@ -55,6 +71,37 @@ afterEach(async () => {
 });
 
 describe("queue DOM adapter", () => {
+  test("live ChatGPT transcript recognizes the completed deeply nested response", () => {
+    liveTranscript();
+    expect(getAssistantCompletionStatusAfter("user-1")).toBe("complete");
+    document.querySelector("[data-talvt-turn-state]")!.setAttribute("data-talvt-turn-state", "in_progress");
+    expect(getAssistantCompletionStatusAfter("user-1")).toBe("busy");
+  });
+
+  test.each([
+    ["missing final marker", () => document.querySelector("[data-final-response]")!.removeAttribute("data-final-response")],
+    ["hidden feedback", () => document.querySelector("[aria-label=Feedback]")!.setAttribute("hidden", "")],
+    ["missing copy", () => document.querySelector("[aria-label=Copy]")!.remove()],
+    ["other turn's controls", () => document.querySelector("main")!.append(document.querySelector(".actions")!)],
+    ["controls in the transcript", () => document.querySelector("[data-turn-transcript]")!.append(document.querySelector(".actions")!)],
+    ["another visible user", () => document.querySelector("[data-turn-transcript]")!.insertAdjacentHTML("afterbegin", '<div data-message-author-role="user" data-message-id="other">Other</div>')],
+    ["duplicate answer", () => document.querySelector("[data-turn-transcript]")!.append(document.querySelector("[data-final-response]")!.cloneNode(true))],
+  ] as const)("live transcript rejects %s as completion proof", (_name, change) => {
+    liveTranscript();
+    change();
+    expect(getAssistantCompletionAfter("user-1")).toBe(false);
+  });
+
+  test("the inert suggestion is excluded without dropping user text or ordinary noneditable chips", () => {
+    const editor = findQueueComposer()!;
+    editor.innerHTML = `<p data-empty-paragraph="true"><span class="ProseMirror-widget" data-cumberbatch inert aria-hidden="true" contenteditable="false"><span><p>Suggested prompt</p></span></span><br class="ProseMirror-trailingBreak"></p>`;
+    expect(readComposer(editor)).toBe("");
+    editor.querySelector("p")!.append("Typed text");
+    expect(readComposer(editor)).toBe("Typed text");
+    editor.querySelector("[data-cumberbatch]")!.removeAttribute("inert");
+    expect(readComposer(editor)).toContain("Suggested prompt");
+  });
+
   test("finds the form-free composer and sibling send control", () => {
     expect(findQueueComposer()?.matches("[data-composer-markdown]")).toBe(true);
     expect(findQueueSendButton()?.getAttribute("aria-label")).toBe("Send prompt");
