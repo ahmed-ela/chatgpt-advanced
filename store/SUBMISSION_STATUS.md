@@ -1,10 +1,18 @@
 # Chrome Web Store submission status
 
-Latest public verification: **October 27, 2026, America/Los_Angeles**. The [public Threadlane listing](https://chromewebstore.google.com/detail/threadlane/fgajmfkookghcacddnmhfkamefndgfei) shows **0.3.16**, updated **October 26, 2026**, with its installation control available. This supersedes the earlier Pending review status for 0.3.16 below.
+## Chrome 0.3.25 submission on December 27, 2026
 
-**Version 0.3.22 was submitted successfully and is Pending review**, confirmed on **October 27, 2026 at 15:42 PDT (22:42:35.155 UTC)**. Automatic publication after approval is enabled; **0.3.16 remains the published version**. [RELEASE_0.3.22.md](RELEASE_0.3.22.md) records qualification and its live-testing limits. Version 0.3.21 was superseded by the additional cross-conversation Restore guard.
+The Chrome Web Store confirmed submission of **0.3.25** for the existing [Threadlane listing](https://chromewebstore.google.com/detail/threadlane/fgajmfkookghcacddnmhfkamefndgfei). The package page showed **Pending review**, revision `00011`, with **0.3.22** still published. Automatic publication after approval was selected. The Threadlane Support publisher retained the public listing, free pricing and all regions.
 
-## Current public update submission 0.3.22
+[PR #15](https://github.com/ahmed-ela/chatgpt-advanced/pull/15) merged as [`cf6734a`](https://github.com/ahmed-ela/chatgpt-advanced/commit/cf6734a5b6bde6f190b6d8c2092448e943d92850), tagged `v0.3.25`. The submitted `threadlane-0.3.25.zip` had SHA-256 `b0f5dd1f804bc730e9a1dd794f10080d0ff0f8226f99133c07cda22c3cf788d3`. The ten files in the archive matched the locally loaded production directory byte for byte. The update kept the existing permissions.
+
+All 879 tests passed across 17 files, along with TypeScript, version and package checks. In the local unpacked build on Chrome 159.0.8154.113, typing during a ChatGPT response left the empty bar hidden. Enter added one follow-up to the collapsed queue. The follow-up sent exactly once after the first reply completed, its answer appeared, and the empty queue disappeared.
+
+The live check covered ChatGPT. Claude and Gemini had automated coverage only. Store installation and public availability of 0.3.25 still need verification after review. This submission did not change Firefox or the separate Chrome beta channel.
+
+## Historical 0.3.22 submission on October 27, 2026
+
+On October 27, 2026, the public listing showed 0.3.16, updated October 26, with installation available. The [0.3.22 submission](RELEASE_0.3.22.md) at 15:42 PDT included the additional cross-conversation Restore guard and superseded the 0.3.21 candidate. On December 27 the dashboard showed 0.3.22 published and public.
 
 - Publisher/account: Threadlane, `threadlane.support@gmail.com`; the dashboard identified Google Account **Threadlane Support**.
 - Existing public item ID: `fgajmfkookghcacddnmhfkamefndgfei`.
