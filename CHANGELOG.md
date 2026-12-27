@@ -4,6 +4,12 @@ Changes are recorded here before each version bump. Version 0.x is the developme
 
 ## [Unreleased]
 
+## [0.3.24] - 2026-12-27
+
+### Changed
+
+- Start each conversation with the queue collapsed. Adding messages keeps the list in the state you chose.
+
 ## [0.3.23] - 2026-12-27
 
 ### Fixed

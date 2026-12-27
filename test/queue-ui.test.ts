@@ -149,10 +149,14 @@ function visibility(tab: Tab, state: DocumentVisibilityState): void {
   tab.doc.dispatchEvent(new tab.dom.Event("visibilitychange") as unknown as Event);
 }
 function button(tab: Tab, action: string, id?: string): HTMLButtonElement {
+  if (id) expandQueue(tab);
   const selector = `${id ? `li[data-id='${id}'] ` : ""}button[data-action='${action}']`;
   const result = tab.shadow.querySelector<HTMLButtonElement>(selector);
   if (!result) throw new Error(`Missing queue control: ${selector}. ${tab.shadow.textContent}`);
   return result;
+}
+function expandQueue(tab: Tab): void {
+  tab.shadow.querySelector<HTMLButtonElement>('button[data-action="expand"][aria-expanded="false"]')?.click();
 }
 function drag(tab: Tab, from: Element, to: Element): void {
   const dataTransfer = new tab.dom.DataTransfer();
@@ -164,6 +168,7 @@ function drag(tab: Tab, from: Element, to: Element): void {
   }
 }
 function dragMessage(tab: Tab, fromId: string, toId: string): void {
+  expandQueue(tab);
   const handle = tab.shadow.querySelector(`li[data-id='${fromId}'] [draggable='true']`);
   const target = tab.shadow.querySelector(`li[data-id='${toId}']`);
   if (!handle || !target) throw new Error("Missing queue drag handle or drop target");
@@ -1070,6 +1075,7 @@ describe("Persistent message queue UI", () => {
     else tab.action.click();
     await waitFor(() => !tab.queue.saving);
     expect((await persisted()).items.map(item => item.text)).toEqual(["Only send me once"]);
+    expect(button(tab, "expand").getAttribute("aria-expanded")).toBe("false");
     expect(native.sent).toEqual([]);
     tab.composer.focus();
     tab.composer.innerHTML = '<p data-empty-paragraph="true"><span class="ProseMirror-widget" data-cumberbatch inert aria-hidden="true" contenteditable="false"><span>Suggested follow-up</span></span><img class="ProseMirror-separator" alt=""><br class="ProseMirror-trailingBreak"></p>';
@@ -1286,6 +1292,7 @@ describe("Persistent message queue UI", () => {
     expect(tab.composer.innerText).toBe("Keep this unsent draft");
     expect(tab.shadow.textContent).not.toContain("Reload after the response finishes");
     draft(tab, ""); await poll(tab);
+    expandQueue(tab);
     expect(tab.shadow.textContent).toContain("temporary conversation ID is not linked to this saved chat");
     expect(sends).toBe(1);
   });
@@ -1298,6 +1305,7 @@ describe("Persistent message queue UI", () => {
     await poll(tab);
     expect(native.sent).toHaveLength(1);
     expect(tab.doc.getElementById("plannotator-message-queue")!.dataset.queueIdentitySource).toBe("native-first-send");
+    expandQueue(tab);
     expect(tab.shadow.querySelector(`li[data-id='${second}']`)).not.toBeNull();
     // Retained identity is not completion: only the still-mounted follow-up's
     // committed reply and toolbar can release the next queued message.
@@ -1352,6 +1360,7 @@ describe("Persistent message queue UI", () => {
     expect(sends).toBe(0);
     const host = tab.doc.getElementById("plannotator-message-queue")!;
     expect(host.dataset.queueState).toBe("identity-unverified");
+    expandQueue(tab);
     expect(tab.shadow.textContent).toContain("temporary conversation ID is not linked to this saved chat");
     expect(tab.shadow.textContent).not.toContain("confirm this response finished");
     const id = (await persisted()).items[0]!.id;
@@ -1510,6 +1519,7 @@ describe("Persistent message queue UI", () => {
     await waitFor(() => !tab.queue.saving, "composer clear");
     expect(tab.composer.innerText).toBe("");
     const fresh = await createTab();
+    expandQueue(fresh);
     expect(fresh.shadow.textContent).toContain("Save this before clearing");
   });
 
@@ -1576,6 +1586,31 @@ describe("Persistent message queue UI", () => {
     expect((await persisted()).items[0]?.text).toBe("Queued from Enter");
   });
 
+  test("queues start collapsed and adding a message respects the current toggle", async () => {
+    const tab = await createTab();
+    await enqueue(tab, "First");
+    expect(button(tab, "expand").getAttribute("aria-expanded")).toBe("false");
+    expect(tab.shadow.querySelector(".count")?.textContent).toBe("1");
+    expect(tab.shadow.querySelector("ol")).toBeNull();
+    button(tab, "expand").click();
+    await enqueue(tab, "Second");
+    expect(button(tab, "expand").getAttribute("aria-expanded")).toBe("true");
+    expect(tab.shadow.querySelectorAll("li")).toHaveLength(2);
+    const reopened = await createTab();
+    expect(button(reopened, "expand").getAttribute("aria-expanded")).toBe("false");
+    expect(reopened.shadow.querySelector(".count")?.textContent).toBe("2");
+    button(tab, "expand").click();
+    await enqueue(tab, "Third");
+    expect(tab.shadow.querySelector("ol")).toBeNull();
+    expect(tab.shadow.querySelector(".count")?.textContent).toBe("3");
+    button(tab, "expand").click();
+    tab.dom.history.pushState({}, "", "/c/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    await poll(tab);
+    draft(tab, "A different chat");
+    await poll(tab);
+    expect(button(tab, "expand").getAttribute("aria-expanded")).toBe("false");
+  });
+
   test("reorders, edits, removes, and pauses through the visible queue controls", async () => {
     const tab = await createTab();
     const first = await enqueue(tab, "First");
@@ -1602,6 +1637,7 @@ describe("Persistent message queue UI", () => {
     const first = await enqueue(tab, "First message");
     const second = await enqueue(tab, "Second message");
     const third = await enqueue(tab, "Third message");
+    expandQueue(tab);
     const firstRow = tab.shadow.querySelector<HTMLElement>(`li[data-id='${first}']`)!;
     const thirdRow = tab.shadow.querySelector<HTMLElement>(`li[data-id='${third}']`)!;
     expect(thirdRow.getAttribute("draggable")).not.toBe("true");
@@ -1994,6 +2030,7 @@ describe("Persistent message queue UI", () => {
     const id = left.queue.state!.items[0]!.id;
     button(left, "remove", id).click();
     await waitFor(() => right.queue.state?.items.length === 1, "cross-tab removal");
+    expandQueue(right);
     expect(right.shadow.querySelectorAll("li")).toHaveLength(1);
   });
 
@@ -2098,6 +2135,7 @@ describe("Persistent message queue UI", () => {
     expect(host.dataset.queueState).toBe(guard === "pause" ? "paused" : guard === "busy" ? "chat-busy" : guard === "attachment" ? "attachments" : "draft");
     expect(host.dataset.queueVisibility).toBe("hidden");
     if (guard === "attachment") {
+      expandQueue(tab);
       expect(tab.shadow.querySelector("li .status")?.textContent).toBe("Send or remove your attachment to continue.");
       tab.doc.querySelector("[data-file-id]")!.remove();
     } else if (guard === "pause") button(tab, "pause").click();
@@ -3065,6 +3103,7 @@ describe("Persistent message queue UI", () => {
     expect(native.sent).toEqual(["Only send once"]);
     expect((await persisted()).items[0]?.status).toBe("waiting");
     expect((await persisted()).items[0]?.userMessageId).toBeDefined();
+    expandQueue(tab);
     expect(tab.shadow.querySelector(`li[data-id='${first}']`)).toBeNull();
     expect(Array.from(tab.shadow.querySelectorAll<HTMLElement>("li[data-id]")).map(row => row.dataset.id)).toEqual([second]);
     expect(tab.shadow.querySelector(".count")?.textContent).toBe("1");
@@ -3072,6 +3111,7 @@ describe("Persistent message queue UI", () => {
 
     const reopened = await createTab({ idle: true });
     expect(reopened.queue.state?.items.find(item => item.id === first)?.status).toBe("waiting");
+    expandQueue(reopened);
     expect(Array.from(reopened.shadow.querySelectorAll<HTMLElement>("li[data-id]")).map(row => row.dataset.id)).toEqual([second]);
     expect(reopened.shadow.querySelector(".count")?.textContent).toBe("1");
     expect(reopened.shadow.querySelector("li .num")?.textContent).toBe("1");
@@ -3103,6 +3143,7 @@ describe("Persistent message queue UI", () => {
     busy(tab, false);
     await waitFor(() => clicked, "native click before its user bubble");
     expect((await persisted()).items.find(item => item.id === id)?.status).toBe("sending");
+    expandQueue(tab);
     expect(tab.shadow.textContent).toContain("Confirming send");
     const postedAt = Date.now();
     tab.doc.querySelector("main")!.insertAdjacentHTML("beforeend", `
@@ -3186,6 +3227,7 @@ describe("Persistent message queue UI", () => {
     initialAnswer.setAttribute("data-talvt-turn-state", "complete");
     await waitFor(() => native.sent.length === 1 && !tab.queue.dispatching, "first attribute-only native completion", 500);
     expect(Date.now() - firstCompletedAt).toBeLessThan(500);
+    expandQueue(tab);
     expect(tab.shadow.querySelector(`li[data-id='${first}']`)).toBeNull();
     expect(Array.from(tab.shadow.querySelectorAll<HTMLElement>("li[data-id]")).map(row => row.dataset.id)).toEqual([second]);
     expect((await persisted()).items.find(item => item.id === first)?.status).toBe("waiting");
@@ -3226,6 +3268,7 @@ describe("Persistent message queue UI", () => {
     const host = tab.doc.getElementById("plannotator-message-queue")!;
     expect(host.dataset.queueCompletionReason).toBe(reason);
     expect(host.dataset.queueState).toBe("completion-pending");
+    expandQueue(tab);
     expect(tab.shadow.querySelector("li .status")?.textContent).toContain("Your message is saved; check the chat, then use Send now to continue.");
     expect(Object.values(host.dataset).join(" ")).not.toContain("Saved follow-up");
     expect(native.sent).toEqual([]);
@@ -3264,6 +3307,7 @@ describe("Persistent message queue UI", () => {
     tab.doc.querySelector("main")!.lastElementChild!.setAttribute("data-talvt-turn-state", "complete");
     await waitFor(() => native.sent.length === 1 && !tab.queue.dispatching, "later native completion releases the older batch", 500);
     expect((await persisted()).lastCompletedUserMessageId).toBe("11111111-1111-4111-8111-111111111111");
+    expandQueue(tab);
     expect(tab.shadow.querySelector(`li[data-id='${first}']`)).toBeNull();
     expect(tab.shadow.querySelector(`li[data-id='${second}']`)).not.toBeNull();
     busy(tab, false);
@@ -3303,6 +3347,7 @@ describe("Persistent message queue UI", () => {
     expect(tab.requests.filter(request => request.action === "attempt")).toHaveLength(0);
     expect((await persisted()).items.map(item => [item.id, item.status])).toEqual([[id, "queued"]]);
     if (guard === "older-turn") {
+      expandQueue(tab);
       expect(tab.shadow.querySelector("li .status")?.textContent).toContain("could not be verified");
       await poll(tab);
       expect(native.sent).toEqual([]);
@@ -3332,6 +3377,7 @@ describe("Persistent message queue UI", () => {
     const host = tab.doc.getElementById("plannotator-message-queue")!;
     expect(host.dataset.queueState).toBe("identity-unverified");
     expect(host.dataset.queueCompletionReason).toBe("identity-unverified");
+    expandQueue(tab);
     expect(tab.shadow.querySelector("li .status")?.textContent).toContain("not linked to this saved chat");
     expect(tab.shadow.querySelector("li .status")?.textContent).not.toContain("Send now");
     main.setAttribute("aria-busy", "true");
@@ -3391,6 +3437,7 @@ describe("Persistent message queue UI", () => {
     expect(host.dataset.queueHasAnchor).toBe("true");
     expect(host.dataset.queueVisibility).toBe(state);
     expect(host.dataset.queueCompletionReason).toBe("completion-unverified");
+    expandQueue(tab);
     expect(tab.shadow.querySelector("li .status")?.textContent).toBe("This response's completion could not be verified. Your message is saved; check the chat, then use Send now to continue.");
     expect(tab.shadow.querySelectorAll("li .status")).toHaveLength(1);
     expect(Object.values(host.dataset).join(" ")).not.toContain("First prompt after completion");

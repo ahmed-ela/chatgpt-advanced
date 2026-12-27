@@ -168,9 +168,13 @@ function enter(tab: Tab): void {
   tab.composer.dispatchEvent(new tab.dom.KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }) as unknown as KeyboardEvent);
 }
 function control(tab: Tab, action: string, id?: string): HTMLButtonElement {
+  if (id) expandQueue(tab);
   const button = tab.shadow.querySelector<HTMLButtonElement>(`${id ? `li[data-id='${id}'] ` : ""}button[data-action='${action}']`);
   if (!button) throw new Error(`Missing ${action} control`);
   return button;
+}
+function expandQueue(tab: Tab): void {
+  tab.shadow.querySelector<HTMLButtonElement>('button[data-action="expand"][aria-expanded="false"]')?.click();
 }
 function dragMessage(tab: Tab, fromId: string, toId: string): void {
   const handle = tab.shadow.querySelector(`li[data-id='${fromId}'] [draggable='true']`);
@@ -241,6 +245,7 @@ describe("Claude and Gemini persistent queues", () => {
       expect(tab.sent).toEqual(["First background follow-up"]);
       expect((await saved(tab)).items.find(item => item.id === first)?.status).toBe("waiting");
       expect((await saved(tab)).items.find(item => item.id === second)?.status).toBe("queued");
+      expandQueue(tab);
       expect(tab.shadow.querySelector(`li[data-id='${first}']`)).toBeNull();
       expect(tab.shadow.querySelector(`li[data-id='${second}']`)).not.toBeNull();
 
@@ -276,6 +281,7 @@ describe("Claude and Gemini persistent queues", () => {
       const reopened = await createTab(provider);
       expect(reopened.queue.state?.items.map(item => item.id)).toEqual([first, last, middle]);
       expect(reopened.queue.state?.paused).toBe(true);
+      expandQueue(reopened);
       expect(reopened.shadow.textContent).toContain("Edited middle");
       control(tab, "remove", first).click();
       await waitFor(() => tab.queue.state?.items.length === 2, "remove persisted item");
@@ -300,6 +306,7 @@ describe("Claude and Gemini persistent queues", () => {
       const firstAck = (await saved(tab)).items.find(item => item.id === first)?.userMessageId;
       expect(firstAck).toBeDefined(); expect(firstAck).not.toBe(initialUserId);
       expect((await saved(tab)).items.find(item => item.id === second)?.status).toBe("queued");
+      expandQueue(tab);
       expect(tab.shadow.querySelector(`li[data-id='${first}']`)).toBeNull();
       expect(Array.from(tab.shadow.querySelectorAll<HTMLElement>("li[data-id]")).map(row => row.dataset.id)).toEqual([second]);
       expect(tab.shadow.querySelector(".count")?.textContent).toBe("1");
@@ -508,6 +515,7 @@ describe("Claude and Gemini persistent queues", () => {
     await waitFor(() => tab.sent.length === 1, "native send with a differing echo");
     expect(tab.queue.dispatching).toBe(true);
     expect((await saved(tab)).items.find(item => item.id === id)?.status).toBe("sending");
+    expandQueue(tab);
     expect(tab.shadow.querySelector(`li[data-id='${id}']`)).not.toBeNull();
     // Only the exact prompt echo, not whitespace-collapsed text, confirms it.
     renderGeminiPrompt(tab.doc.querySelectorAll("user-query")[1]!, text);
@@ -644,6 +652,7 @@ describe("Claude and Gemini persistent queues", () => {
     await new Promise(resolve => setTimeout(resolve, 40));
     expect((await saved(tab)).items.find(item => item.id === "pending-repeat")?.status).toBe("sending");
     expect(tab.queue.dispatching).toBe(true);
+    expandQueue(tab);
     expect(tab.shadow.querySelector("li[data-id='pending-repeat']")).not.toBeNull();
     tab.turnIndex = 2;
     appendTurn(tab, "Repeated prompt", false);

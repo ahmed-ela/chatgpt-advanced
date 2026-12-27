@@ -45,7 +45,7 @@ export class MessageQueue {
   private key: string | null = null;
   private state: QueueState | null = null;
   private error = "";
-  private expanded = true;
+  private expanded = false;
   private editing: string | null = null;
   private editToken: string | null = null;
   private editBaseText = "";
@@ -335,6 +335,7 @@ export class MessageQueue {
         this.host.dataset.queueIdentityWitness = "route-bound";
       } else this.firstSend = null;
       this.key = key; this.state = null; this.editing = null; this.editToken = null; this.error = "";
+      this.expanded = false;
       this.identitySource = null;
       this.temporaryAnchors.clear();
       this.editRevision++; this.retryAfter = 0;
@@ -525,7 +526,6 @@ export class MessageQueue {
       } else {
         this.pendingSave = null;
       }
-      this.expanded = true;
     } catch (error) { this.error = `${this.describe(error)} Your draft is still in the composer.`; }
     finally { this.saving = false; this.render(); this.scheduleTick(); }
   }
