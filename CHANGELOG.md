@@ -4,6 +4,26 @@ Changes are recorded here before each version bump. Version 0.x is the developme
 
 ## [Unreleased]
 
+## [0.3.25] - 2026-12-27
+
+### Changed
+
+- Remove the extra Queue message button and hide the empty queue while typing. Enter and the native Send button still queue follow-ups automatically.
+
+## [0.3.24] - 2026-12-27
+
+### Changed
+
+- Start each conversation with the queue collapsed. Adding messages keeps the list in the state you chose.
+
+## [0.3.23] - 2026-12-27
+
+### Fixed
+
+- Queue follow-ups during ChatGPT's thinking phase, including when typing replaces Stop with Send.
+- Recognize completed answers in the new transcript layout using the final response and its own visible Copy and Feedback controls.
+- Ignore ChatGPT's inert suggested prompt when checking the composer for drafts, while retaining protection for typed text, attachments and formatting.
+
 ## [0.3.22] - 2026-10-27
 
 ### Fixed

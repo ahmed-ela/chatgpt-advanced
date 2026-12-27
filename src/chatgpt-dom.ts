@@ -127,6 +127,12 @@ export function readComposer(element: QueueComposer): string {
   return plainText(element, true).replace(/\u00a0/g, " ");
 }
 
+// ChatGPT renders a suggested follow-up inside an otherwise empty paragraph.
+// Only this inert widget is decoration. Mentions and other noneditable content
+// must still count as draft content and keep their normal protection.
+export const CHATGPT_SUGGESTION =
+  "[data-composer-markdown] [data-empty-paragraph='true'] > .ProseMirror-widget[data-cumberbatch][inert][aria-hidden='true'][contenteditable='false']";
+
 // innerText on detached clones loses paragraph boundaries, while textContent
 // loses <br>s. A small text walker keeps multiline queued text intact in both.
 function plainText(element: Node, editor = false): string {
@@ -134,6 +140,7 @@ function plainText(element: Node, editor = false): string {
   for (const child of Array.from(element.childNodes)) {
     if (child.nodeType === 3) { text += child.textContent ?? ""; continue; }
     if (!(child instanceof HTMLElement)) continue;
+    if (editor && child.matches(CHATGPT_SUGGESTION)) continue;
     // ProseMirror inserts a trailing BR to keep an empty/end-of-line editor
     // selectable. It is decoration, not a character in the user's draft.
     if (editor && child.tagName === "BR" && child.classList.contains("ProseMirror-trailingBreak")) continue;
@@ -217,7 +224,7 @@ function hasUnfinishedChatGptTurn(): boolean {
     if (unidentified.some(body => !isHistoricalAuxiliaryStatus(body, messages))) return true;
   }
   if (Array.from(document.querySelectorAll("[data-talvt-turn-state]"))
-    .some(turn => isVisible(turn) && /^(?:streaming|responding|thinking|pending|loading|in-progress|busy)$/.test(turn.getAttribute("data-talvt-turn-state") ?? ""))) return true;
+    .some(turn => isVisible(turn) && /^(?:streaming|responding|thinking|pending|loading|in[-_]progress|busy)$/.test(turn.getAttribute("data-talvt-turn-state") ?? ""))) return true;
   return Array.from(document.querySelectorAll("[data-talvt-turn-state][aria-busy='true'], [data-talvt-turn-state] [aria-busy='true']")).some(isVisible);
 }
 
@@ -594,9 +601,12 @@ export function getAssistantCompletionAfter(userId: string): boolean {
 }
 
 function chatGptCompletionContainer(assistant: MessageRecord, userId: string, messages: MessageRecord[], alongside?: HTMLElement): HTMLElement | null {
-  // In the current layout the toolbar is a sibling several wrappers above the
-  // body, alongside this same turn's user bubble. Stop before another turn.
-  let container: HTMLElement | null = assistant.element;
+  // New transcripts put the actions outside the transcript, more than eight
+  // wrappers above the answer. Jump only to its own marked turn. Older layouts
+  // still use the bounded search and must never borrow a neighboring toolbar.
+  const finalAnswer = assistant.element.closest("[data-chatgpt-assistant-response][data-final-response]");
+  const transcript = finalAnswer?.closest<HTMLElement>("[data-turn-transcript]");
+  let container = transcript ? transcript.closest<HTMLElement>("[data-talvt-turn-state]") : assistant.element;
   for (let depth = 0; container && depth < 8; depth++, container = container.parentElement) {
     if (container === document.body || container.matches("main, [role='main']")) break;
     const containedMessages = messages.filter((message) => container!.contains(message.element));
@@ -611,10 +621,20 @@ function chatGptCompletionContainer(assistant: MessageRecord, userId: string, me
       return !expected || messageId(element) !== expected.id ||
         !(element.contains(expected.element) || expected.element.contains(element));
     })) break;
-    if (alongside && !container.contains(alongside)) continue;
+    if (alongside && !container.contains(alongside)) {
+      if (transcript) return null;
+      continue;
+    }
     const turnState = container.closest("[data-talvt-turn-state]")?.getAttribute("data-talvt-turn-state");
     if (turnState !== undefined && turnState !== null && turnState !== "complete") return null;
     const controls = Array.from(container.querySelectorAll("button")).filter(isVisible);
+    if (transcript) {
+      if (turnState !== "complete" || !user || !transcript.contains(user.element)) return null;
+      const actions = controls.filter(button => !button.closest("[data-turn-transcript]") &&
+        button.closest("[data-talvt-turn-state]") === container);
+      const labels = actions.map(button => button.getAttribute("aria-label")?.trim().toLowerCase());
+      return labels.includes("copy") && labels.includes("feedback") ? container : null;
+    }
     if (controls.some((button) => /^(?:copy-turn-action-button|good-response-turn-action-button|bad-response-turn-action-button)$/.test(button.getAttribute("data-testid") ?? ""))) return container;
     // A code-block Copy button is never completion proof. Require the current
     // response toolbar's separate rating and copy actions outside the body.
