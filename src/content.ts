@@ -276,7 +276,7 @@ function startDevHotReload(): void {
     return Boolean(composer && !readComposer(composer).trim() && !isChatBusy() && !hasComposerAttachments() &&
       !state.draftEditorOpen && !state.draftText.trim() && !persistTimer && !hasUnsavedAnnotationChanges() && state.actionFeedback !== "loading" &&
       !noteShadow?.querySelector("textarea") && queueHost?.getAttribute("data-reload-blocked") !== "true" &&
-      !queueShadow?.querySelector("textarea, button[data-action='enqueue']:disabled"));
+      !queueShadow?.querySelector("textarea, button[data-action='save']:disabled"));
   };
 
   const schedulePageReload = (delayMs = 420): void => {

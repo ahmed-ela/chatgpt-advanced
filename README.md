@@ -7,7 +7,7 @@ A Manifest V3 extension for Chrome and Firefox desktop, for annotating assistant
 - Select assistant text and add inline notes
 - Collapse saved notes into side pills beside the selected span
 - Insert the generated revision prompt into the chat's native composer
-- Queue text messages while the assistant is responding, using Enter or **Queue message**
+- Queue follow-ups automatically with Enter or the chat’s Send button while the assistant is responding
 - Hover a queued message to fade its number into a six-dot drag handle, then drag it to reorder; edit/remove messages and pause/resume sending
 - Share one durable queue per conversation across tabs in the same browser profile
 - Hot-reload Chrome during development without manually reloading the extension each edit
@@ -22,7 +22,7 @@ Notes and queues stay in the current browser profile and work across its tabs. T
 
 ## Message queue
 
-Open an existing ChatGPT, Claude, or Gemini conversation. While the native send control shows **Stop**, type a message and press Enter (Shift+Enter still inserts a line break), or click **Queue message** above the composer. The queue saves each message before clearing the draft. The native Stop control continues to stop generation.
+Open an existing ChatGPT, Claude, or Gemini conversation. While the assistant is responding, press Enter or click the chat’s **Send** button when available to queue a follow-up. Shift+Enter still inserts a line break, and **Stop** still stops the response. The queue saves the message before clearing the draft. It starts collapsed and shows the number of queued messages.
 
 Messages send in order as soon as the assistant's completed response and native composer are ready, with no fixed cooldown. Completion is detected from page changes; polling is a fallback. An open, running tab showing that conversation can send while another tab or application is active. Plain-text drafts no longer hold automatic sending: the extension keeps your unfinished text and caret in a temporary editable input while the native composer sends the queued message, then restores your draft. It saves an encrypted local backup before borrowing the composer and offers recovery if restoration fails. Attachments, formatted drafts, and active character composition keep their protective holds. Use Pause to hold the shared queue. A message disappears from the stack and count as soon as its send is confirmed. The extension still tracks that response internally and waits for it to finish before automatically sending the next message. Pause prevents the next automatic send. Queues are separate for each chat; a brand-new chat gets a queue after the site assigns it a stable conversation URL: `/c/<id>` on ChatGPT, `/chat/<id>` on Claude, or `/app/<id>` on Gemini. Home and new-chat pages have no durable queue yet. Matching IDs on different sites stay in separate queues; existing ChatGPT queue data is preserved.
 

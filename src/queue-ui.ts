@@ -956,7 +956,6 @@ export class MessageQueue {
     if (!button || button.disabled) return;
     const id = button.closest<HTMLElement>("[data-id]")?.dataset.id;
     switch (button.dataset.action) {
-      case "enqueue": await this.enqueue(); break;
       case "expand": this.expanded = !this.expanded; this.render(); break;
       case "pause": await this.change("pause", { paused: !this.state?.paused }); break;
       case "remove": if (id) await this.removeItem(id); break;
@@ -1139,7 +1138,7 @@ export class MessageQueue {
     this.host.dataset.queueIdentitySource = getVerifiedConversationAlias() ? this.identitySource ?? "native-first-send" :
       getCurrentConversationReadiness() === "ready" ? "provider" : "unverified";
     this.host.dataset.queueCompletionReason = completionReason;
-    const showAdd = Boolean(draft && (busy || allItems.length || this.state?.paused));
+    const showSaveEdit = Boolean(this.editing && !this.expanded && draft);
     const unknownAnchor = Boolean(this.state?.lastCompletedUserMessageId && !this.canUseAnchor(this.state.lastCompletedUserMessageId)) ||
       allItems.some(item => item.status === "waiting" && item.userMessageId && !this.canUseAnchor(item.userMessageId));
     const recovery = !this.error && !this.state?.paused && !busy && !this.dispatching && !this.saving && !this.editing &&
@@ -1165,20 +1164,20 @@ export class MessageQueue {
                 ? "Waiting for this conversation to finish loading."
                 : completionReason === "busy" ? `${getProviderName()} is still finishing this response.` : "" :
       hold === "transcript-loading" ? "Waiting for this conversation to finish loading." : "";
-    if (!this.key || !composer || (!items.length && !showAdd && !this.error && !this.state?.paused && !savedDrafts.length)) {
+    if (!this.key || !composer || (!items.length && !this.error && !this.state?.paused && !savedDrafts.length)) {
       this.host.style.display = "none";
       this.panel.replaceChildren(); this.signature = "";
       return;
     }
     if (!this.host.isConnected) document.body.append(this.host);
     this.host.style.display = "block";
-    const signature = JSON.stringify([items, this.state?.paused, showAdd, this.saving, this.editingBusy, this.dispatching, this.expanded, this.editing, this.error, recovery, waiting, savedDrafts]);
+    const signature = JSON.stringify([items, this.state?.paused, showSaveEdit, this.saving, this.editingBusy, this.dispatching, this.expanded, this.editing, this.error, recovery, waiting, savedDrafts]);
     if (signature !== this.signature && !this.dragId && !this.pointerDrag) {
       this.signature = signature;
       this.panel.innerHTML = `<header>
-        <button class="title" data-action="expand" aria-label="${this.expanded ? "Collapse" : "Expand"} message queue" aria-expanded="${this.expanded}">${icon(this.expanded ? "chevron-down" : "chevron-right", 14)}${items.length ? `Queue <span class="count">${items.length}</span>` : "Queue next message"}</button>
+        <button class="title" data-action="expand" aria-label="${this.expanded ? "Collapse" : "Expand"} message queue" aria-expanded="${this.expanded}">${icon(this.expanded ? "chevron-down" : "chevron-right", 14)}${items.length ? `Queue <span class="count">${items.length}</span>` : "Queue"}</button>
         ${items.length || this.state?.paused ? `<button data-action="pause" aria-label="${this.state?.paused ? "Resume" : "Pause"} queue">${icon(this.state?.paused ? "play" : "pause", 14)}${this.state?.paused ? "Resume" : "Pause"}</button>` : ""}
-        ${showAdd ? `<button class="add" data-action="enqueue" ${this.saving || this.editingBusy ? "disabled" : ""}>${icon(this.saving || this.editingBusy ? "loader" : this.editing ? "check" : "plus", 14)}${this.saving || this.editingBusy ? "Saving…" : this.editing ? "Save edit" : "Queue message"}</button>` : ""}
+        ${showSaveEdit ? `<button class="add" data-action="save" ${this.saving || this.editingBusy ? "disabled" : ""}>${icon(this.saving || this.editingBusy ? "loader" : "check", 14)}${this.saving || this.editingBusy ? "Saving…" : "Save edit"}</button>` : ""}
       </header>
       ${this.expanded && items.length ? `<ol>${items.map((item, index) => this.itemHtml(item, index, index === items.findIndex(entry => entry.status === "queued") ? waiting : "")).join("")}</ol>` : ""}
       ${this.error ? `<div class="error" role="status">${escapeHtml(this.error)} <button data-action="check">Check again</button></div>` :

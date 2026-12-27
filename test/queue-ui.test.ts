@@ -1586,6 +1586,35 @@ describe("Persistent message queue UI", () => {
     expect((await persisted()).items[0]?.text).toBe("Queued from Enter");
   });
 
+  test("typing never shows an add button or opens an empty queue", async () => {
+    const tab = await createTab();
+    draft(tab, "First");
+    await poll(tab);
+    expect(tab.shadow.querySelector("header")?.textContent).toBeUndefined();
+    expect((await persisted()).items).toHaveLength(0);
+    expect(enter(tab)).toBe(false);
+    await waitFor(() => !tab.queue.saving, "first queued message");
+    draft(tab, "Second");
+    await poll(tab);
+    expect(tab.shadow.querySelector(".count")?.textContent).toBe("1");
+    expect(tab.shadow.querySelectorAll("button[data-action='enqueue']")).toHaveLength(0);
+    expect(tab.shadow.querySelector("header")?.textContent).not.toContain("Queue message");
+    expect(enter(tab)).toBe(false);
+    await waitFor(() => !tab.queue.saving, "second queued message");
+    expect((await persisted()).items.map(item => item.text)).toEqual(["First", "Second"]);
+  });
+
+  test("a collapsed queue still lets the user save an edit in place", async () => {
+    const tab = await createTab();
+    const id = await enqueue(tab, "Original");
+    await editInComposer(tab, id);
+    draft(tab, "Revised");
+    button(tab, "expand").click();
+    button(tab, "save").click();
+    await waitFor(() => tab.queue.state?.items[0]?.text === "Revised", "edit saved from header");
+    expect((await persisted()).items.map(item => [item.id, item.text])).toEqual([[id, "Revised"]]);
+  });
+
   test("queues start collapsed and adding a message respects the current toggle", async () => {
     const tab = await createTab();
     await enqueue(tab, "First");
@@ -1608,6 +1637,10 @@ describe("Persistent message queue UI", () => {
     await poll(tab);
     draft(tab, "A different chat");
     await poll(tab);
+    expect(tab.shadow.querySelector("header")?.textContent).toBeUndefined();
+    expect(enter(tab)).toBe(false);
+    await waitFor(() => !tab.queue.saving, "new chat enqueue");
+    expect(tab.shadow.querySelector(".count")?.textContent).toBe("1");
     expect(button(tab, "expand").getAttribute("aria-expanded")).toBe("false");
   });
 

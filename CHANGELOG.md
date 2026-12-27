@@ -4,6 +4,12 @@ Changes are recorded here before each version bump. Version 0.x is the developme
 
 ## [Unreleased]
 
+## [0.3.25] - 2026-12-27
+
+### Changed
+
+- Remove the extra Queue message button and hide the empty queue while typing. Enter and the native Send button still queue follow-ups automatically.
+
 ## [0.3.24] - 2026-12-27
 
 ### Changed
